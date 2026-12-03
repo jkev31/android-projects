@@ -9,7 +9,13 @@
     tools:context="com.example.test01.MainActivity">
 
 
-
+    <TextView
+        android:id="@+id/tvConnection"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="DISCONNECTED"
+        android:textStyle="bold"
+        android:padding="8dp" />
     <!-- Input Form -->
 
     <EditText

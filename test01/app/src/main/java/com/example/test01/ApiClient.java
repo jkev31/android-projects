@@ -7,7 +7,7 @@ public class ApiClient {
 
     // Ganti x dengan angka terakhir IP Wi-Fi laptop (cek lewat ipconfig).
     // Emulator Android Studio, pakai http://10.0.2.2:8000/api/
-    private static final String BASE_URL = "http://192.168.101.4:8000/api/";
+    private static final String BASE_URL = "http://10.139.79.28/laravelpr/latihanapi2/api/";
     private static Retrofit retrofit = null;
 
     public static ApiServices getApiServices() {

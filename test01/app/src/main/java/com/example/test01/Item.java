@@ -1,5 +1,7 @@
 package com.example.test01;
 
+import com.google.gson.annotations.SerializedName;
+
 public class Item {
     private int id;
     private String nama;
@@ -7,6 +9,9 @@ public class Item {
     private String telp;
     private int umur;
     private String pendidikan;
+
+    @SerializedName("version")
+    private int version;
 
     public Item() {} // Diperlukan oleh Gson
 
@@ -66,4 +71,7 @@ public class Item {
     public void setPendidikan(String pendidikan) {
         this.pendidikan = pendidikan;
     }
+
+    public int getVersion() { return version; }
+    public void setVersion(int version) { this.version = version; }
 }

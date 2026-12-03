@@ -3,6 +3,7 @@ package com.example.test01;
 import android.os.Bundle;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
@@ -26,11 +27,15 @@ public class MainActivity extends AppCompatActivity {
 
     Button btnSave;
     EditText etNama, etAlamat, etTelp, etUmur, etPendidikan;
+    TextView tvConnection;
 
     RecyclerView recyclerView;
 
     List<Item> itemList = new ArrayList<>();
     ItemAdapter adapter;
+
+    private WebSocketManager socket;
+    private boolean screenActive = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -44,6 +49,7 @@ public class MainActivity extends AppCompatActivity {
             return insets;
         });
 
+        tvConnection = findViewById(R.id.tvConnection);
         etNama = findViewById(R.id.etNama);
         etAlamat = findViewById(R.id.etAlamat);
         etTelp = findViewById(R.id.etTelp);
@@ -52,11 +58,23 @@ public class MainActivity extends AppCompatActivity {
         btnSave = findViewById(R.id.btnSave);
         recyclerView = findViewById(R.id.recyclerView);
 
-        adapter = new ItemAdapter(itemList, apiServices);
+        adapter = new ItemAdapter(itemList, apiServices, this::loadData);
         recyclerView.setLayoutManager(new LinearLayoutManager(this));
         recyclerView.setAdapter(adapter);
 
-        loadData(); // Panggil fungsi muat data
+        // Inisialisasi WebSocketManager (samakan host dengan IP ApiClient & key dengan REVERB_APP_KEY)
+        socket = new WebSocketManager(
+                "172.16.40.227",
+                "kunci_reverb_latihan11",
+                () -> runOnUiThread(() -> {
+                    if (screenActive) loadData();
+                }),
+                status -> runOnUiThread(() -> {
+                    if (screenActive) tvConnection.setText(status);
+                })
+        );
+
+        loadData();
 
         btnSave.setOnClickListener(v -> {
             String nama = etNama.getText().toString().trim();
@@ -81,7 +99,6 @@ public class MainActivity extends AppCompatActivity {
                 return;
             }
 
-            // Alur Retrofit untuk Create (id dibuat otomatis oleh Laravel)
             apiServices.createKaryawan(nama, alamat, telp, umur, pendidikan).enqueue(new Callback<Item>() {
                 @Override
                 public void onResponse(Call<Item> call, Response<Item> response) {
@@ -92,7 +109,7 @@ public class MainActivity extends AppCompatActivity {
                         etTelp.setText("");
                         etUmur.setText("");
                         etPendidikan.setText("");
-                        loadData(); // Refresh list
+                        loadData();
                     } else {
                         Toast.makeText(MainActivity.this, "Gagal: " + response.code(), Toast.LENGTH_SHORT).show();
                     }
@@ -106,12 +123,29 @@ public class MainActivity extends AppCompatActivity {
         });
     }
 
+    @Override
+    protected void onStart() {
+        super.onStart();
+        screenActive = true;
+        if (socket != null) {
+            socket.connect();
+        }
+    }
+
+    @Override
+    protected void onStop() {
+        screenActive = false;
+        if (socket != null) {
+            socket.disconnect();
+        }
+        super.onStop();
+    }
+
     private void loadData() {
         apiServices.getAllKaryawan().enqueue(new Callback<KaryawanResponse>() {
             @Override
             public void onResponse(Call<KaryawanResponse> call, Response<KaryawanResponse> response) {
                 if (response.isSuccessful() && response.body() != null) {
-                    // Data karyawan ada di dalam objek pembungkus "data"
                     List<Item> dataDariApi = response.body().getData();
                     if (dataDariApi != null) {
                         itemList.clear();

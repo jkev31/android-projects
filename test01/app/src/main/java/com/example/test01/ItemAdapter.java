@@ -21,10 +21,12 @@ import retrofit2.Response;
 public class ItemAdapter extends RecyclerView.Adapter<ItemAdapter.ItemViewHolder> {
     private List<Item> itemList;
     private ApiServices apiServices;
+    private Runnable onRefreshNeeded;
 
-    public ItemAdapter(List<Item> itemList, ApiServices apiServices) {
+    public ItemAdapter(List<Item> itemList, ApiServices apiServices, Runnable onRefreshNeeded) {
         this.itemList = itemList;
         this.apiServices = apiServices;
+        this.onRefreshNeeded = onRefreshNeeded;
     }
 
     @NonNull
@@ -38,10 +40,10 @@ public class ItemAdapter extends RecyclerView.Adapter<ItemAdapter.ItemViewHolder
     @Override
     public void onBindViewHolder(@NonNull ItemViewHolder holder, int position) {
         Item item = itemList.get(position);
-        holder.text1.setText("ID: " + item.getId());
+        holder.text1.setText("ID: " + item.getId() + " (v" + item.getVersion() + ")");
         holder.text2.setText(item.getNama());
         holder.text3.setText(item.getTelp());
-        holder.text4.setText("Umur: " + String.valueOf(item.getUmur()));
+        holder.text4.setText("Umur: " + item.getUmur());
         holder.text5.setText(item.getPendidikan());
         holder.text6.setText(item.getAlamat());
 
@@ -57,12 +59,14 @@ public class ItemAdapter extends RecyclerView.Adapter<ItemAdapter.ItemViewHolder
             EditText etEditUmur = dialogView.findViewById(R.id.etEditUmur);
             EditText etEditPendidikan = dialogView.findViewById(R.id.etEditPendidikan);
 
-            // Isi data lama
             etEditNama.setText(item.getNama());
             etEditAlamat.setText(item.getAlamat());
             etEditTelp.setText(item.getTelp());
             etEditUmur.setText(String.valueOf(item.getUmur()));
             etEditPendidikan.setText(item.getPendidikan());
+
+            // Simpan versi saat dialog dibuka (tidak ikut berubah jika ada event WebSocket)
+            int editingVersion = item.getVersion();
 
             new AlertDialog.Builder(context)
                     .setTitle("Edit Item")
@@ -74,28 +78,40 @@ public class ItemAdapter extends RecyclerView.Adapter<ItemAdapter.ItemViewHolder
                         int umur = Integer.parseInt(etEditUmur.getText().toString());
                         String pendidikan = etEditPendidikan.getText().toString();
 
-                        // Alur Retrofit untuk Update (memakai id dari database)
-                        apiServices.updateKaryawan(item.getId(), nama, alamat, telp, umur, pendidikan).enqueue(new Callback<Item>() {
-                            @Override
-                            public void onResponse(Call<Item> call, Response<Item> response) {
-                                if (response.isSuccessful()) {
-                                    item.setNama(nama);
-                                    item.setAlamat(alamat);
-                                    item.setTelp(telp);
-                                    item.setUmur(umur);
-                                    item.setPendidikan(pendidikan);
-                                    notifyItemChanged(holder.getAdapterPosition());
-                                    Toast.makeText(context, "Item diupdate", Toast.LENGTH_SHORT).show();
-                                } else {
-                                    Toast.makeText(context, "Gagal update: " + response.code(), Toast.LENGTH_SHORT).show();
-                                }
-                            }
+                        apiServices.updateKaryawan(item.getId(), nama, alamat, telp, umur, pendidikan, editingVersion)
+                                .enqueue(new Callback<Item>() {
+                                    @Override
+                                    public void onResponse(Call<Item> call, Response<Item> response) {
+                                        // Cek konflik versi (HTTP 409) sebelum response.isSuccessful()
+                                        if (response.code() == 409) {
+                                            Toast.makeText(context,
+                                                    "Data telah diubah. Pilih ulang biodata.",
+                                                    Toast.LENGTH_LONG).show();
+                                            if (onRefreshNeeded != null) {
+                                                onRefreshNeeded.run();
+                                            }
+                                            return;
+                                        }
 
-                            @Override
-                            public void onFailure(Call<Item> call, Throwable t) {
-                                Toast.makeText(context, "Error: " + t.getMessage(), Toast.LENGTH_SHORT).show();
-                            }
-                        });
+                                        if (response.isSuccessful()) {
+                                            item.setNama(nama);
+                                            item.setAlamat(alamat);
+                                            item.setTelp(telp);
+                                            item.setUmur(umur);
+                                            item.setPendidikan(pendidikan);
+                                            item.setVersion(editingVersion + 1);
+                                            notifyItemChanged(holder.getAdapterPosition());
+                                            Toast.makeText(context, "Item diupdate", Toast.LENGTH_SHORT).show();
+                                        } else {
+                                            Toast.makeText(context, "Gagal update: " + response.code(), Toast.LENGTH_SHORT).show();
+                                        }
+                                    }
+
+                                    @Override
+                                    public void onFailure(Call<Item> call, Throwable t) {
+                                        Toast.makeText(context, "Error: " + t.getMessage(), Toast.LENGTH_SHORT).show();
+                                    }
+                                });
                     })
                     .setNegativeButton("Batal", null)
                     .show();
@@ -107,14 +123,15 @@ public class ItemAdapter extends RecyclerView.Adapter<ItemAdapter.ItemViewHolder
                     .setTitle("Konfirmasi Hapus")
                     .setMessage("Yakin ingin menghapus item ini?")
                     .setPositiveButton("Ya", (dialog, which) -> {
-                        // Alur Retrofit untuk Delete (memakai id dari database)
                         apiServices.deleteKaryawan(item.getId()).enqueue(new Callback<Void>() {
                             @Override
                             public void onResponse(Call<Void> call, Response<Void> response) {
                                 if (response.isSuccessful()) {
                                     int currentPosition = holder.getAdapterPosition();
-                                    itemList.remove(currentPosition);
-                                    notifyItemRemoved(currentPosition);
+                                    if (currentPosition != RecyclerView.NO_POSITION) {
+                                        itemList.remove(currentPosition);
+                                        notifyItemRemoved(currentPosition);
+                                    }
                                     Toast.makeText(v.getContext(), "Item dihapus", Toast.LENGTH_SHORT).show();
                                 } else {
                                     Toast.makeText(v.getContext(), "Gagal hapus: " + response.code(), Toast.LENGTH_SHORT).show();

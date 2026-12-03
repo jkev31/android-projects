@@ -39,7 +39,8 @@ public interface ApiServices {
             @Field("alamat") String alamat,
             @Field("telp") String telp,
             @Field("umur") int umur,
-            @Field("pendidikan") String pendidikan
+            @Field("pendidikan") String pendidikan,
+            @Field("version") int version
     );
 
     // 5. DELETE: Menghapus data pada DELETE /api/karyawans/{id}
