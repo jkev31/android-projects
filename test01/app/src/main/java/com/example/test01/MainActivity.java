@@ -34,8 +34,7 @@ public class MainActivity extends AppCompatActivity {
     List<Item> itemList = new ArrayList<>();
     ItemAdapter adapter;
 
-    private WebSocketManager socket;
-    private boolean screenActive = false;
+    private WebSocketManager ws;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -62,19 +61,42 @@ public class MainActivity extends AppCompatActivity {
         recyclerView.setLayoutManager(new LinearLayoutManager(this));
         recyclerView.setAdapter(adapter);
 
-        // Inisialisasi WebSocketManager (samakan host dengan IP ApiClient & key dengan REVERB_APP_KEY)
-        socket = new WebSocketManager(
-                "172.16.40.227",
-                "kunci_reverb_latihan11",
-                () -> runOnUiThread(() -> {
-                    if (screenActive) loadData();
-                }),
-                status -> runOnUiThread(() -> {
-                    if (screenActive) tvConnection.setText(status);
-                })
-        );
-
         loadData();
+        cekIzinNotifikasi();
+
+        // Satu-satunya WebSocketManager (host = IP ApiClient, key = REVERB_APP_KEY)
+        ws = new WebSocketManager(
+                "192.168.101.7",
+                "kxh6mte4og1v5gxbcjq9",
+                new WebSocketManager.Listener() {
+                    @Override
+                    public void onStatus(String status) {
+                        runOnUiThread(() -> tvConnection.setText(status));
+                    }
+
+                    @Override
+                    public void onSubscribed() {
+                        // Sinkron awal saat subscribe berhasil, tanpa notifikasi
+                        runOnUiThread(() -> loadData());
+                    }
+
+                    @Override
+                    public void onDataChanged(String action) {
+                        runOnUiThread(() -> {
+                            loadData();
+                            String msg;
+                            if (action.equals("created")) {
+                                msg = "Data karyawan ditambah";
+                            } else if (action.equals("deleted")) {
+                                msg = "Data karyawan dihapus";
+                            } else {
+                                msg = "Data karyawan diubah";
+                            }
+                            showTopNotification("Data Karyawan Diperbarui", msg);
+                        });
+                    }
+                }
+        );
 
         btnSave.setOnClickListener(v -> {
             String nama = etNama.getText().toString().trim();
@@ -93,10 +115,20 @@ public class MainActivity extends AppCompatActivity {
                 return;
             }
 
-            int umur = Integer.parseInt(strUmur);
+            int umur;
+            try {
+                umur = Integer.parseInt(strUmur);
+            } catch (NumberFormatException e) {
+                Toast.makeText(MainActivity.this, "Umur tidak valid", Toast.LENGTH_SHORT).show();
+                return;
+            }
             if (umur <= 0) {
                 Toast.makeText(MainActivity.this, "Umur tidak boleh 0", Toast.LENGTH_SHORT).show();
                 return;
+            }
+
+            if (pendidikan.isEmpty()) {
+                pendidikan = "SMA/SMK";
             }
 
             apiServices.createKaryawan(nama, alamat, telp, umur, pendidikan).enqueue(new Callback<Item>() {
@@ -126,19 +158,13 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onStart() {
         super.onStart();
-        screenActive = true;
-        if (socket != null) {
-            socket.connect();
-        }
+        if (ws != null) ws.connect();
     }
 
     @Override
-    protected void onStop() {
-        screenActive = false;
-        if (socket != null) {
-            socket.disconnect();
-        }
-        super.onStop();
+    protected void onDestroy() {
+        if (ws != null) ws.disconnect();
+        super.onDestroy();
     }
 
     private void loadData() {
@@ -162,5 +188,51 @@ public class MainActivity extends AppCompatActivity {
                 Toast.makeText(MainActivity.this, "Error API: " + t.getMessage(), Toast.LENGTH_SHORT).show();
             }
         });
+    }
+
+    private void cekIzinNotifikasi() {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+            if (androidx.core.content.ContextCompat.checkSelfPermission(
+                    this, android.Manifest.permission.POST_NOTIFICATIONS)
+                    != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                androidx.core.app.ActivityCompat.requestPermissions(
+                        this,
+                        new String[]{android.Manifest.permission.POST_NOTIFICATIONS},
+                        101
+                );
+            }
+        }
+    }
+
+    private void showTopNotification(String title, String message) {
+        String channelId = "channel_karyawan_realtime";
+        android.app.NotificationManager manager =
+                (android.app.NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+            android.app.NotificationChannel channel = new android.app.NotificationChannel(
+                    channelId,
+                    "Update Karyawan Realtime",
+                    android.app.NotificationManager.IMPORTANCE_HIGH
+            );
+            channel.setDescription("Notifikasi perubahan data karyawan secara realtime");
+            channel.enableVibration(true);
+            if (manager != null) {
+                manager.createNotificationChannel(channel);
+            }
+        }
+
+        androidx.core.app.NotificationCompat.Builder builder =
+                new androidx.core.app.NotificationCompat.Builder(this, channelId)
+                        .setSmallIcon(R.mipmap.ic_launcher)
+                        .setContentTitle(title)
+                        .setContentText(message)
+                        .setPriority(androidx.core.app.NotificationCompat.PRIORITY_HIGH)
+                        .setDefaults(androidx.core.app.NotificationCompat.DEFAULT_ALL)
+                        .setAutoCancel(true);
+
+        if (manager != null) {
+            manager.notify((int) System.currentTimeMillis(), builder.build());
+        }
     }
 }

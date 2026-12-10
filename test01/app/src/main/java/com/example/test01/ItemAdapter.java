@@ -74,11 +74,16 @@ public class ItemAdapter extends RecyclerView.Adapter<ItemAdapter.ItemViewHolder
                     .setPositiveButton("Simpan", (dialog, which) -> {
                         String nama = etEditNama.getText().toString();
                         String alamat = etEditAlamat.getText().toString();
-                        String telp = etEditTelp.getText().toString();
-                        int umur = Integer.parseInt(etEditUmur.getText().toString());
+                        String strTelp = etEditTelp.getText().toString();
+                        String strUmur = etEditUmur.getText().toString().trim();
+                        if (nama.isEmpty() || strTelp.isEmpty() || strUmur.isEmpty()) {
+                            Toast.makeText(context, "Nama, telp, dan umur wajib diisi", Toast.LENGTH_SHORT).show();
+                            return;
+                        }
+                        int umur = Integer.parseInt(strUmur);
                         String pendidikan = etEditPendidikan.getText().toString();
 
-                        apiServices.updateKaryawan(item.getId(), nama, alamat, telp, umur, pendidikan, editingVersion)
+                        apiServices.updateKaryawan(item.getId(), nama, alamat, strTelp, umur, pendidikan, editingVersion)
                                 .enqueue(new Callback<Item>() {
                                     @Override
                                     public void onResponse(Call<Item> call, Response<Item> response) {
@@ -96,7 +101,7 @@ public class ItemAdapter extends RecyclerView.Adapter<ItemAdapter.ItemViewHolder
                                         if (response.isSuccessful()) {
                                             item.setNama(nama);
                                             item.setAlamat(alamat);
-                                            item.setTelp(telp);
+                                            item.setTelp(strTelp);
                                             item.setUmur(umur);
                                             item.setPendidikan(pendidikan);
                                             item.setVersion(editingVersion + 1);

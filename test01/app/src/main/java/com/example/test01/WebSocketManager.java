@@ -8,14 +8,18 @@ import com.pusher.client.connection.ConnectionEventListener;
 import com.pusher.client.connection.ConnectionState;
 import com.pusher.client.connection.ConnectionStateChange;
 
+import org.json.JSONObject;
+
 public class WebSocketManager {
     private final Pusher pusher;
 
-    public interface StatusListener {
+    public interface Listener {
         void onStatus(String status);
+        void onSubscribed();
+        void onDataChanged(String action);
     }
 
-    public WebSocketManager(String host, String key, Runnable refresh, StatusListener status) {
+    public WebSocketManager(String host, String key, Listener l) {
         PusherOptions options = new PusherOptions()
                 .setHost(host)
                 .setWsPort(8080)
@@ -26,34 +30,33 @@ public class WebSocketManager {
         pusher.getConnection().bind(ConnectionState.ALL, new ConnectionEventListener() {
             @Override
             public void onConnectionStateChange(ConnectionStateChange change) {
-                status.onStatus(change.getCurrentState().name());
+                l.onStatus(change.getCurrentState().name());
             }
 
             @Override
             public void onError(String msg, String code, Exception e) {
-                status.onStatus("ERROR");
+                l.onStatus("ERROR");
             }
         });
 
         pusher.subscribe("biodata", new ChannelEventListener() {
             @Override
             public void onSubscriptionSucceeded(String channel) {
-                status.onStatus("SUBSCRIBED");
-                refresh.run();
+                l.onStatus("SUBSCRIBED");
+                l.onSubscribed();
             }
 
             @Override
             public void onEvent(PusherEvent event) {
-                refresh.run();
+                String action = "updated";
+                try {
+                    action = new JSONObject(event.getData()).optString("action", "updated");
+                } catch (Exception ignored) {}
+                l.onDataChanged(action);
             }
         }, "data.changed");
     }
 
-    public void connect() {
-        pusher.connect();
-    }
-
-    public void disconnect() {
-        pusher.disconnect();
-    }
+    public void connect() { pusher.connect(); }
+    public void disconnect() { pusher.disconnect(); }
 }
