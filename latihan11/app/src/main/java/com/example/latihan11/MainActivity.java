@@ -1,5 +1,6 @@
 package com.example.latihan11;
 
+import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.widget.Button;
@@ -48,8 +49,8 @@ public class MainActivity extends AppCompatActivity {
     private void performLogin(String email, String password) {
         btnLogin.setEnabled(false);
 
-        LoginRequest request = new LoginRequest(email, password);
-        Call<LoginResponse> call = ApiClient.getAuthService().login(request);
+        // LoginRequest request = new LoginRequest(email, password);
+        Call<LoginResponse> call = ApiClient.getAuthService().login1(email, password);
 
         call.enqueue(new Callback<LoginResponse>() {
             @Override
@@ -69,6 +70,10 @@ public class MainActivity extends AppCompatActivity {
                                 Toast.LENGTH_SHORT
                         ).show();
                         // Pindah ke MainActivity
+                        Intent intent = new Intent(MainActivity.this, MainActivity2.class);
+                        intent.putExtra("token", token);
+                        startActivity(intent);
+                        finish();
                     } else {
                         String msg = (body.getSuccess() != null) ? body.getSuccess().toString() : "Token tidak ditemukan";
                         Toast.makeText(MainActivity.this, msg, Toast.LENGTH_SHORT).show();
