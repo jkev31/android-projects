@@ -9,4 +9,4 @@
 
 # Ignore Local Configurations
 **/local.properties
-**/ApiConfig
+**/ApiConfig.java
