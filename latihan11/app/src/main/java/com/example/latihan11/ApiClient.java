@@ -5,7 +5,7 @@ import retrofit2.Retrofit;
 import retrofit2.converter.gson.GsonConverterFactory;
 
 public class ApiClient {
-    private static final String BASE_URL = "http://172.16.40.237/laravelpr/latihanapi/api/";
+    //private static final String BASE_URL = "http://xxx.xx.xx.xx/laravelpr/latihanapi/api/";
     private static Retrofit retrofit = null;
     public static AuthApiService getAuthService() {
         if (retrofit == null) {
@@ -15,7 +15,7 @@ public class ApiClient {
                     .addInterceptor(loggingInterceptor)
                     .build();
             retrofit = new Retrofit.Builder()
-                    .baseUrl(BASE_URL)
+                    .baseUrl(ApiConfig.BASE_URL)
                     .client(okHttpClient)
                     .addConverterFactory(GsonConverterFactory.create())
                     .build();
