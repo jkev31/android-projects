@@ -2,6 +2,8 @@ package com.example.latihanrestapi;
 
 import android.os.Bundle;
 import android.util.Log;
+import android.widget.Button;
+import android.widget.EditText;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -25,6 +27,8 @@ public class ProdukActivity extends AppCompatActivity {
     RecyclerView recyclerView;
     List<Produk> listProduk = new ArrayList<>();
     String token;
+    Button btnSave;
+    EditText etName, etCategory, etPrice, etStock;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -47,6 +51,35 @@ public class ProdukActivity extends AppCompatActivity {
             return;
         }
         produkread(token); // mengirim "Bearer " + token
+
+        etName = findViewById(R.id.etName);
+        etCategory = findViewById(R.id.etCategory);
+        etPrice = findViewById(R.id.etPrice);
+        etStock = findViewById(R.id.etStock);
+        btnSave = findViewById(R.id.btnSave);
+
+        btnSave.setOnClickListener(v -> {
+            String name = etName.getText().toString().trim();
+            String category = etCategory.getText().toString().trim();
+            String strPrice = etPrice.getText().toString().trim();
+            String strStock = etStock.getText().toString().trim();
+
+            if (name.isEmpty() || category.isEmpty() || strPrice.isEmpty() || strStock.isEmpty()) {
+                Toast.makeText(this, "Semua field wajib diisi", Toast.LENGTH_SHORT).show();
+                return;
+            }
+
+            int price, stock;
+            try {
+                price = Integer.parseInt(strPrice);
+                stock = Integer.parseInt(strStock);
+            } catch (NumberFormatException e) {
+                Toast.makeText(this, "Harga dan stok harus angka valid", Toast.LENGTH_SHORT).show();
+                return;
+            }
+
+            produkinsert(name, category, price, stock);
+        });
     }
 
     private void produkread(String token) {
@@ -84,5 +117,33 @@ public class ProdukActivity extends AppCompatActivity {
                 ).show();
             }
         });
+    }
+
+    private void produkinsert(String name, String category, int price, int stock) {
+        btnSave.setEnabled(false); // mencegah klik ganda yang membuat data dobel
+        ApiClient.getApiService()
+                .produkinsert("Bearer " + token, name, category, price, stock)
+                .enqueue(new Callback<ProdukSingleResponse>() {
+                    @Override
+                    public void onResponse(Call<ProdukSingleResponse> call, Response<ProdukSingleResponse> response) {
+                        btnSave.setEnabled(true);
+                        if (response.isSuccessful()) {
+                            Toast.makeText(ProdukActivity.this, "Produk berhasil ditambahkan", Toast.LENGTH_SHORT).show();
+                            etName.setText("");
+                            etCategory.setText("");
+                            etPrice.setText("");
+                            etStock.setText("");
+                            produkread(token); // setelah sukses: memuat ulang list beserta id dari database
+                        } else {
+                            Toast.makeText(ProdukActivity.this, "Gagal menambah, kode: " + response.code(), Toast.LENGTH_SHORT).show();
+                        }
+                    }
+
+                    @Override
+                    public void onFailure(Call<ProdukSingleResponse> call, Throwable t) {
+                        btnSave.setEnabled(true);
+                        Toast.makeText(ProdukActivity.this, "Kesalahan jaringan: " + t.getLocalizedMessage(), Toast.LENGTH_SHORT).show();
+                    }
+                });
     }
 }

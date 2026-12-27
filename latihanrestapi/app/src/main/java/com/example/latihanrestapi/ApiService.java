@@ -25,4 +25,16 @@ public interface ApiService { // hanya deklarasi method. Isinya dibuatkan Retrof
     Call<ProdukResponse> produkread(
             @Header("Authorization") String token // tempat mengirim Bearer <token> yang dicek Sanctum
     );
+
+    // 3. CREATE
+    @Headers("Accept: application/json")
+    @POST("products")
+    @FormUrlEncoded
+    Call<ProdukSingleResponse> produkinsert(
+            @Header("Authorization") String token,
+            @Field("name") String name,
+            @Field("category") String category,
+            @Field("price") int price,
+            @Field("stock") int stock
+    );
 }
