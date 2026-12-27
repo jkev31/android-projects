@@ -1,5 +1,6 @@
 package com.example.latihanrestapi;
 
+import android.content.Intent;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -12,9 +13,11 @@ import java.util.List;
 
 public class ProdukAdapter extends RecyclerView.Adapter<ProdukAdapter.ProdukViewHolder> {
     private List<Produk> listProduk;
+    private String token;
 
-    public ProdukAdapter(List<Produk> listProduk) {
+    public ProdukAdapter(List<Produk> listProduk, String token) {
         this.listProduk = listProduk;
+        this.token = token;
     }
 
     @NonNull
@@ -34,6 +37,13 @@ public class ProdukAdapter extends RecyclerView.Adapter<ProdukAdapter.ProdukView
         holder.tvCategory.setText(item.getCategory() != null ? item.getCategory() : "-");
         holder.tvPrice.setText(item.getPrice() != null ? "Rp " + item.getPrice() : "-");
         holder.tvStock.setText(item.getStock() != null ? "Stok: " + item.getStock() : "-");
+
+        holder.itemView.setOnClickListener(v -> {
+            Intent intent = new Intent(v.getContext(), DetailProdukActivity.class);
+            intent.putExtra("token", token);
+            intent.putExtra("id", item.getId());
+            v.getContext().startActivity(intent);
+        });
     }
 
     @Override

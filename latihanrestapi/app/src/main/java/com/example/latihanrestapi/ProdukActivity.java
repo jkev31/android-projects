@@ -50,7 +50,7 @@ public class ProdukActivity extends AppCompatActivity {
             tvStatus.setText("Token kosong. Silakan login ulang.");
             return;
         }
-        produkread(token); // mengirim "Bearer " + token
+
 
         etName = findViewById(R.id.etName);
         etCategory = findViewById(R.id.etCategory);
@@ -82,6 +82,14 @@ public class ProdukActivity extends AppCompatActivity {
         });
     }
 
+    @Override
+    protected void onResume() { // jalan saat layar pertama dibuka dan saat kembali dari detail. Jadi list ikut terbaru setelah update atau delete
+        super.onResume();
+        if (token != null && !token.isEmpty()) {
+            produkread(token);
+        }
+    }
+
     private void produkread(String token) {
         // Membuat request untuk mengambil data produk
         Call<ProdukResponse> call = ApiClient.getApiService().produkread("Bearer " + token);
@@ -100,7 +108,7 @@ public class ProdukActivity extends AppCompatActivity {
                         }
                     }
                     tvStatus.setText("Jumlah produk: " + listProduk.size());
-                    ProdukAdapter adapter = new ProdukAdapter(listProduk);
+                    ProdukAdapter adapter = new ProdukAdapter(listProduk, token);
                     recyclerView.setAdapter(adapter);
                 } else {
                     tvStatus.setText("Gagal memuat, kode: " + response.code());
