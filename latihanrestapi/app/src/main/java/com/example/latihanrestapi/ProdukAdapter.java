@@ -33,8 +33,8 @@ public class ProdukAdapter extends RecyclerView.Adapter<ProdukAdapter.ProdukView
         Produk item = listProduk.get(position);
 
         holder.tvId.setText(item.getId() != null ? String.valueOf(item.getId()) : "-");
-        holder.tvName.setText(item.getName() != null ? item.getName() : "-");
-        holder.tvCategory.setText(item.getCategory() != null ? item.getCategory() : "-");
+        holder.tvName.setText(item.getName() != null ? "Nama: " + item.getName() : "-");
+        holder.tvCategory.setText(item.getCategory() != null ? "Kategori: " + item.getCategory() : "-");
         holder.tvPrice.setText(item.getPrice() != null ? "Rp " + item.getPrice() : "-");
         holder.tvStock.setText(item.getStock() != null ? "Stok: " + item.getStock() : "-");
 
